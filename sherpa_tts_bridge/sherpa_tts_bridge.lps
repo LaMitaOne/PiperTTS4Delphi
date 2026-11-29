@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CONFIG>
+  <ProjectSession>
+    <PathDelim Value="\"/>
+    <Version Value="12"/>
+    <BuildModes Active="Default"/>
+    <Units>
+      <Unit>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <IsPartOfProject Value="True"/>
+        <IsVisibleTab Value="True"/>
+        <TopLine Value="111"/>
+        <CursorPos X="21" Y="119"/>
+        <UsageCount Value="21"/>
+        <Loaded Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="sherpa_onnx.pas"/>
+        <EditorIndex Value="1"/>
+        <TopLine Value="3540"/>
+        <CursorPos X="34" Y="3546"/>
+        <UsageCount Value="11"/>
+        <Loaded Value="True"/>
+      </Unit>
+    </Units>
+    <JumpHistory HistoryIndex="29">
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="14" Column="13" TopLine="3"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_onnx.pas"/>
+        <Caret Line="3533" Column="27" TopLine="3522"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="14" Column="13" TopLine="3"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="123" TopLine="102"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="51" Column="32" TopLine="41"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="14" Column="13" TopLine="4"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="51" Column="32" TopLine="40"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="14" Column="13" TopLine="4"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_onnx.pas"/>
+        <Caret Line="3411" Column="40" TopLine="3396"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_onnx.pas"/>
+        <Caret Line="122" TopLine="101"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_onnx.pas"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="12" Column="20" TopLine="4"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="118" Column="29" TopLine="101"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_onnx.pas"/>
+        <Caret Line="3533" Column="27" TopLine="3523"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_onnx.pas"/>
+        <Caret Line="3985" Column="5" TopLine="3964"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_onnx.pas"/>
+        <Caret Line="3480" Column="18" TopLine="3476"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_onnx.pas"/>
+        <Caret Line="3468" Column="6" TopLine="3459"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="110" Column="20" TopLine="101"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="99" Column="55" TopLine="86"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="123" Column="20" TopLine="105"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="24" Column="24" TopLine="22"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="50" Column="47" TopLine="33"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="45" Column="22" TopLine="33"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="106" Column="36" TopLine="87"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="120" Column="44" TopLine="111"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="102" Column="29" TopLine="82"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="123" Column="32" TopLine="112"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="126" Column="25" TopLine="108"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="122" Column="32" TopLine="108"/>
+      </Position>
+      <Position>
+        <Filename Value="sherpa_tts_bridge.lpr"/>
+        <Caret Line="130" Column="30" TopLine="111"/>
+      </Position>
+    </JumpHistory>
+    <RunParams>
+      <FormatVersion Value="2"/>
+      <Modes ActiveMode=""/>
+    </RunParams>
+  </ProjectSession>
+</CONFIG>
