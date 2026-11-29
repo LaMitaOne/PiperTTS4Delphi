@@ -11,8 +11,8 @@ This guide explains how to build both the **Delphi Demo / Wrapper** and (optiona
 3. Press **F9** (or `Ctrl + F9`) to compile.
 4. Make sure the `sherpa\` folder next to the compiled `SherpaPiperTtsDemo.exe` contains:
    - `sherpa_tts_bridge.dll` (precompiled in `sherpa_tts_bridge\` or built via Part 2)
-   - `sherpa-onnx-c-api.dll` and `onnxruntime.dll` from [`sherpa-onnx v1.13.8` (`win-x64-shared-MD-Release-lib`)](https://github.com)
-   - At least one extracted `vits-piper-*` voice folder from [Sherpa-ONNX TTS Models](https://github.com)
+   - `sherpa-onnx-c-api.dll` and `onnxruntime.dll` from https://github.com/k2-fsa/sherpa-onnx/releases      
+   - At least one extracted `vits-piper-*` voice folder from https://k2-fsa.github.io/sherpa/onnx/tts/pretrained_models/index.html         
 
 ---
 
