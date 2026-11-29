@@ -5,6 +5,8 @@ unit uMain;
  *------------------------------------------------------------------------------
  *  Part of the Delphi-SherpaONNX-Piper-TTS sample repository.
  *
+ *  Author : Lara Miriam Tamy Reschke / LamitaOne
+ *
  *  This demo talks to the ultralight FreePascal bridge DLL through five flat
  *  C functions - no sherpa_onnx.pas, no audio engine, no third-party units
  *  needed on the Delphi side. All bridge imports are declared 'delayed', so

@@ -5,6 +5,7 @@ unit Yutani.Audio.PiperTTS;
  *                           with automatic Windows SAPI fallback
  *------------------------------------------------------------------------------
  *  Version: 1.0
+ *  Author : Lara Miriam Tamy Reschke / LamitaOne
  *
  *  Self-contained text-to-speech component for the Yutani avatar project.
  *
