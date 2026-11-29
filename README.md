@@ -71,7 +71,7 @@ See `Demo\uMain.pas` for the complete VCL example including folder scanning, spe
 
 ### 3. Threaded Engine Wrapper (`Yutani.Audio.PiperTTS.pas`)
 
-For real-time applications, games, or desktop avatars (such as [Yutani.CHAOS](https://github.com)), `Yutani.Audio.PiperTTS.pas` wraps synthesis in a background worker thread, streams decoded PCM chunks via callback, and falls back to Windows SAPI if no Piper model is found.
+For real-time applications, games, or desktop avatars (such as [Yutani.CHAOS](https://github.com/LaMitaOne/Yutani.CHAOS)), `Yutani.Audio.PiperTTS.pas` wraps synthesis in a background worker thread, streams decoded PCM chunks via callback, and falls back to Windows SAPI if no Piper model is found.
 
 ---
 
