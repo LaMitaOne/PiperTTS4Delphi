@@ -4,6 +4,10 @@ Fast, **100% offline neural Text-to-Speech (Piper TTS via Sherpa-ONNX)** for **D
             
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/LaMitaOne/PiperTTS4Delphi)    
       
+https://github.com/user-attachments/assets/ea00aa21-54c7-4403-a10e-86d1bb049e98    
+       
+PiperTTS4Delphi talking with GLaDOS voice - Yutani C.H.A.O.S. https://github.com/LaMitaOne/Yutani.CHAOS    
+      
 <img width="719" height="573" alt="Unbenannt" src="https://github.com/user-attachments/assets/06d37a6e-73a7-4838-b1be-b732a555f52f" />
 
 
@@ -21,7 +25,7 @@ Instead of wrestling with hundreds of C macros, struct alignments, and cross-com
 - **Zero-Crash Delayed DLL Loading:** Uses Delphi `delayed` imports so your executable starts cleanly even when the `sherpa\` folder is absent.
 - **Full Lazarus Bridge Source Included:** The `sherpa_tts_bridge/` folder contains the complete Lazarus project (`sherpa_tts_bridge.lpi` / `.lpr`) so you can inspect or rebuild the bridge DLL anytime.
 
----
+---    
 
 ## Quick Start
 
