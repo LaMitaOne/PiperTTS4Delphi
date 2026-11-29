@@ -28,10 +28,10 @@ Instead of wrestling with hundreds of C macros, struct alignments, and cross-com
 ### 1. Download Runtime DLLs & a Voice Model
 
 1. **Sherpa-ONNX Runtime DLLs (`v1.13.8`):**
-   Download [`sherpa-onnx-v1.13.8-win-x64-shared-MD-Release-lib.tar.bz2`](https://github.com) and place the DLLs (`sherpa-onnx-c-api.dll`, `sherpa-onnx-cxx-api.dll`, `onnxruntime.dll`, etc.) into a `sherpa\` subfolder next to your `.exe` — together with `sherpa_tts_bridge.dll`.
+   Download [`sherpa-onnx-v1.13.8-win-x64-shared-MD-Release-lib.tar.bz2`]([https://github.com](https://github.com/k2-fsa/sherpa-onnx/releases#release-v1.13.8)) and place the DLLs (`sherpa-onnx-c-api.dll`, `sherpa-onnx-cxx-api.dll`, `onnxruntime.dll`, etc.) into a `sherpa\` subfolder next to your `.exe` — together with `sherpa_tts_bridge.dll`.
    > **Important:** Use **`v1.13.8`** (not `v2.0.x`) for Piper voices that rely on `espeak-ng-data` (such as `de_DE-glados-medium` or `en_US-amy-medium`), because upstream removed `espeak-ng` starting in `sherpa-onnx 2.0.0`.
 2. **Download a Piper Voice Model:**
-   Download any `vits-piper-*` archive from the [Sherpa-ONNX TTS Models Release](https://github.com) (e.g., `vits-piper-de_DE-glados-medium.tar.bz2` or `vits-piper-en_US-amy-medium.tar.bz2`) and extract it into your `sherpa\` folder.
+   Download any `vits-piper-*` archive from the [Sherpa-ONNX TTS Models Release]([https://github.com](https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models)) (e.g., `vits-piper-de_DE-glados-medium.tar.bz2` or `vits-piper-en_US-amy-medium.tar.bz2`) and extract it into your `sherpa\` folder.
 
 Your runtime folder structure should look like this:
 
