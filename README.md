@@ -72,24 +72,10 @@ See `Demo\uMain.pas` for the complete VCL example including folder scanning, spe
 ### 3. Threaded Engine Wrapper (`Yutani.Audio.PiperTTS.pas`)
 
 For real-time applications, games, or desktop avatars (such as [Yutani.CHAOS](https://github.com/LaMitaOne/Yutani.CHAOS)), `Yutani.Audio.PiperTTS.pas` wraps synthesis in a background worker thread, streams decoded PCM chunks via callback, and falls back to Windows SAPI if no Piper model is found.
-
----
-
-## Repository Structure
-
-```text
-PiperTTS4Delphi/
-├── Yutani.Audio.PiperTTS.pas       # Threaded Delphi wrapper + automatic SAPI fallback
-├── sherpa_tts_bridge/              # FreePascal / Lazarus bridge DLL project
-│   ├── sherpa_tts_bridge.lpi
-│   ├── sherpa_tts_bridge.lpr
-│   └── sherpa_onnx.pas
-├── HOW_TO_COMPILE.md               # Step-by-step build instructions
-└── README.md
-      
----
-
-## License
-
-- **`Yutani.Audio.PiperTTS`, Demo & Bridge:** MIT License
-- **Sherpa-ONNX:** Apache-2.0 License ([k2-fsa/sherpa-onnx](https://github.com))
+    
+---   
+   
+## License 
+    
+- **`Yutani.Audio.PiperTTS`, Demo & Bridge:** MIT License    
+- **Sherpa-ONNX:** Apache-2.0 License https://github.com/k2-fsa/sherpa-onnx/     
