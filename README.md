@@ -80,15 +80,13 @@ For real-time applications, games, or desktop avatars (such as [Yutani.CHAOS](ht
 ```text
 PiperTTS4Delphi/
 ├── Yutani.Audio.PiperTTS.pas       # Threaded Delphi wrapper + automatic SAPI fallback
-├── Demo/                           # Standalone Delphi VCL demo (auto-scan, Speak, Save WAV)
 ├── sherpa_tts_bridge/              # FreePascal / Lazarus bridge DLL project
 │   ├── sherpa_tts_bridge.lpi
 │   ├── sherpa_tts_bridge.lpr
 │   └── sherpa_onnx.pas
 ├── HOW_TO_COMPILE.md               # Step-by-step build instructions
 └── README.md
-```
-
+      
 ---
 
 ## License
