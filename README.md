@@ -3,11 +3,11 @@
 Fast, **100% offline neural Text-to-Speech (Piper TTS via Sherpa-ONNX)** for **Delphi 11 / 12 / 13 (Win64)** — zero C-header hassle via a lightweight **FreePascal/Lazarus bridge DLL** (`sherpa_tts_bridge.dll`) + automatic **Windows SAPI fallback**.
             
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/LaMitaOne/PiperTTS4Delphi)    
-      
-https://github.com/user-attachments/assets/ea00aa21-54c7-4403-a10e-86d1bb049e98    
-       
+
 PiperTTS4Delphi talking with GLaDOS voice - Yutani C.H.A.O.S. https://github.com/LaMitaOne/Yutani.CHAOS    
       
+https://github.com/user-attachments/assets/ea00aa21-54c7-4403-a10e-86d1bb049e98    
+             
 <img width="719" height="573" alt="Unbenannt" src="https://github.com/user-attachments/assets/06d37a6e-73a7-4838-b1be-b732a555f52f" />
 
 
