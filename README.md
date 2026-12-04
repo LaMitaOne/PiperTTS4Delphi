@@ -1,7 +1,9 @@
 # PiperTTS4Delphi (`Yutani.Audio.PiperTTS`)
 
-Fast, **100% offline neural Text-to-Speech (Piper TTS via Sherpa-ONNX)** for **Delphi 11 / 12 / 13 (Win64)** — zero C-header hassle via a lightweight **FreePascal/Lazarus bridge DLL** (`sherpa_tts_bridge.dll`) + automatic **Windows SAPI fallback**.
-            
+Fast, **100% offline neural Text-to-Speech (Piper TTS via Sherpa-ONNX)** for **Delphi 11 / 12 / 13 (Win64)** — zero C-header hassle via a lightweight **FreePascal/Lazarus bridge DLL** (`sherpa_tts_bridge.dll`) + automatic **Windows SAPI fallback**.    
+
+> **Pair it with Offline Text-to-Speech:** Looking for fast, natural-sounding offline voice synthesis in Delphi to go with Vosk? Check out my **[Delphi Piper TTS Wrapper](https://github.com/LaMitaOne/Vosk4Delphi)** — together they give your Delphi apps 100% local speech recognition and voice output.
+                  
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/LaMitaOne/PiperTTS4Delphi)    
 
 PiperTTS4Delphi talking with GLaDOS voice - Yutani C.H.A.O.S. https://github.com/LaMitaOne/Yutani.CHAOS    
