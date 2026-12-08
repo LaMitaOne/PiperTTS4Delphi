@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CONFIG>
+  <Compiler Value="C:\lazarus\fpc\3.2.2\bin\x86_64-win64\fpc.exe" Date="1556500325"/>
+  <Params Value="-Twin64 -Px86_64 -MObjFPC -Scghi -WR -O1 -g -gl -l -vewnhibq -FiC:\Users\Lenovo\Downloads\PiperTTS4Delphi-main\sherpa_tts_bridge_v2\lib\x86_64-win64 -FuC:\Users\Lenovo\Downloads\PiperTTS4Delphi-main\sherpa_tts_bridge_v2\ -FUC:\Users\Lenovo\Downloads\PiperTTS4Delphi-main\sherpa_tts_bridge_v2\lib\x86_64-win64\ -FEC:\Users\Lenovo\Downloads\PiperTTS4Delphi-main\sherpa_tts_bridge_v2\ -oC:\Users\Lenovo\Downloads\PiperTTS4Delphi-main\sherpa_tts_bridge_v2\sherpa_tts_bridge_v2.dll sherpa_tts_bridge_v2.lpr"/>
+</CONFIG>

@@ -1,41 +1,64 @@
 unit uMain;
 
 {==============================================================================*
- *  uMain - VCL demo form for 'sherpa_tts_bridge.dll' (sherpa-onnx / Piper TTS)
+ *  uMain - VCL demo form for the sherpa-onnx TTS bridge DLLs
  *------------------------------------------------------------------------------
  *  Part of the Delphi-SherpaONNX-Piper-TTS sample repository.
  *
  *  Author : Lara Miriam Tamy Reschke / LamitaOne
  *
- *  This demo talks to the ultralight FreePascal bridge DLL through five flat
- *  C functions - no sherpa_onnx.pas, no audio engine, no third-party units
- *  needed on the Delphi side. All bridge imports are declared 'delayed', so
- *  the EXE compiles and starts even when the DLL is missing; EnsureBridgeReady
- *  registers the 'sherpa\' subfolder (SetDllDirectoryW) and probes the bridge
- *  BEFORE the first call. Playback goes through Winapi.MMSystem / sndPlaySound
- *  with a 16-bit PCM WAV built in a TMemoryStream - zero audio engine
- *  dependencies, compiles out of the box.
+ *  This demo talks to the ultralight FreePascal bridge DLLs through flat C
+ *  functions - no sherpa_onnx.pas, no audio engine, no third-party units
+ *  needed on the Delphi side. The bridges are loaded dynamically
+ *  (LoadLibraryExW + GetProcAddress), so the EXE compiles and starts even
+ *  when the DLLs are missing.
+ *
+ *  TWO bridge generations live side by side and can BOTH be active in the
+ *  same process - each in its own folder with its own sherpa-onnx runtime:
+ *
+ *    sherpa\sherpa_tts_bridge.dll        (v1: Piper/VITS, sherpa-onnx
+ *                                         v1.13.8 runtime DLLs in sherpa\)
+ *    sherpa_v2\sherpa_tts_bridge_v2.dll  (v2: Supertonic / Matcha / Kokoro /
+ *                                         KittenTTS, sherpa-onnx v2.0.3
+ *                                         runtime DLLs in sherpa_v2\)
+ *
+ *  Both DLLs export the IDENTICAL 5-parameter SherpaBridge_Init - there is
+ *  no InitV2; the v2 bridge auto-detects the model architecture internally
+ *  from ModelPath.
  *
  *  Expected layout on disk (next to the EXE):
  *
  *    SherpaPiperTtsDemo.exe
  *    sherpa\
- *      sherpa_tts_bridge.dll      (the FPC bridge, see bridge\ in this repo)
- *      sherpa-onnx-c-api.dll      (from the sherpa-onnx releases)
- *      onnxruntime.dll            (from the sherpa-onnx releases)
- *      vits-piper-en_US-amy-low\  (one folder per downloaded voice)
+ *      sherpa_tts_bridge.dll      (v1 bridge, see bridge\ in this repo)
+ *      sherpa-onnx-c-api.dll      (v1.13.8, from the sherpa-onnx releases)
+ *      onnxruntime.dll            (v1.13.8, from the sherpa-onnx releases)
+ *      vits-piper-en_US-amy-low\  (one folder per downloaded Piper voice)
  *        en_US-amy-low.onnx
  *        tokens.txt
  *        espeak-ng-data\...
+ *    sherpa_v2\
+ *      sherpa_tts_bridge_v2.dll   (v2 bridge)
+ *      sherpa-onnx-c-api.dll      (v2.0.3)
+ *      onnxruntime.dll            (v2.0.3)
+ *      kokoro-en-v0_19\           (Kokoro: model.onnx + tokens.txt +
+ *                                 voices.bin; no espeak-ng-data needed)
+ *      sherpa-onnx-supertonic-3-tts-int8-en\
+ *                                (Supertonic bundle: duration_predictor*.onnx,
+ *                                 text_encoder*.onnx, vector_estimator*.onnx,
+ *                                 vocoder*.onnx, tts.json, unicode_indexer.bin,
+ *                                 voice.bin - ONE dropdown entry per folder)
+ *      matcha-...\                (Matcha: model.onnx + tokens.txt + espeak-ng-data
+ *                                 or lexicon; vocos*.onnx ignored in the scan)
  *
- *  Contract of the bridge (see bridge\sherpa_tts_bridge.lpr):
+ *  Contract of both bridges (bridge\sherpa_tts_bridge.lpr):
  *    SherpaBridge_Init     returns the model sample rate (> 0) on success
  *    SherpaBridge_Generate returns 1 on success and hands out DLL-owned
  *                          float32 samples (-1.0..+1.0) which the caller MUST
  *                          release with SherpaBridge_FreeSamples
  *
- *  Target: Delphi XE2+ out of the box (delayed imports need 2010+), Win32
- *  and Win64. Generation runs on the UI thread on purpose - keep it simple.
+ *  Target: Delphi XE2+ out of the box, Win32 and Win64. Generation runs on
+ *  the UI thread on purpose - keep it simple.
  *==============================================================================}
 
 interface
@@ -47,9 +70,16 @@ uses
   Vcl.ExtCtrls, Vcl.ComCtrls, Vcl.Samples.Spin;
 
 const
-  { Ultralight FreePascal bridge DLL; lives in the 'sherpa\' subfolder next to
-    the EXE, together with sherpa-onnx-c-api.dll and onnxruntime.dll. }
-  SHERPA_BRIDGE_DLL = 'sherpa_tts_bridge.dll';
+  { Bridge generations. BOTH DLLs export the IDENTICAL 5-function flat C
+    API (same 5-parameter SherpaBridge_Init - no InitV2; the v2 bridge
+    auto-detects the model architecture internally from ModelPath).
+      v1: sherpa\sherpa_tts_bridge.dll       (Piper/VITS, sherpa-onnx v1.13.8)
+      v2: sherpa_v2\sherpa_tts_bridge_v2.dll (Supertonic/Matcha/Kokoro/
+          KittenTTS, sherpa-onnx v2.0.3) }
+  SHERPA_BRIDGE_DLL_V1 = 'sherpa_tts_bridge.dll';
+  SHERPA_BRIDGE_DLL_V2 = 'sherpa_tts_bridge_v2.dll';
+  SHERPA_DIR_V1 = 'sherpa';
+  SHERPA_DIR_V2 = 'sherpa_v2';
 
   { Ready-to-use Piper voices for sherpa-onnx (tar.bz2 archives containing
     the .onnx model, tokens.txt and espeak-ng-data\). }
@@ -63,20 +93,57 @@ const
   PIPER_SILENCE_SCALE = 0.2;
 
 {##############################################################################}
-{# FPC bridge DLL imports (flat C API, cdecl, delayed)                        #}
+{# FPC bridge DLLs - DYNAMIC dual loading (LoadLibraryExW + GetProcAddress)   #}
 {#                                                                            #}
-{# All imports are 'delayed': the EXE starts even when the bridge is not      #}
-{# installed; the error surfaces at the first call and is caught there.       #}
+{# TWO bridge generations, loaded independently by full path so both can be   #}
+{# active in the same process:                                                #}
+{#   v1: <EXE>\sherpa\sherpa_tts_bridge.dll      (sherpa-onnx v1.13.8)       #}
+{#   v2: <EXE>\sherpa_v2\sherpa_tts_bridge_v2.dll (sherpa-onnx v2.0.3)       #}
+{# Both export the IDENTICAL flat C API - no InitV2! The v2 bridge            #}
+{# auto-detects the model architecture (Supertonic / Matcha / Kokoro /        #}
+{# KittenTTS) internally from ModelPath.                                      #}
 {##############################################################################}
 
-function SherpaBridge_Version: PAnsiChar; cdecl; external SHERPA_BRIDGE_DLL delayed;
-function SherpaBridge_Init(ModelPath, TokensPath, DataDir, LexiconPath, DictDir: PAnsiChar;
-  NoiseScale, NoiseScaleW, LengthScale, SilenceScale: Single;
-  NumThreads, MaxNumSentences, Debug: Integer): Integer; cdecl; external SHERPA_BRIDGE_DLL delayed;
-function SherpaBridge_Generate(Text: PAnsiChar; SpeakerId: Integer; Speed: Single;
-  out OutSamples: PSingle; out NumSamples: Integer; out SampleRate: Integer): Integer; cdecl; external SHERPA_BRIDGE_DLL delayed;
-procedure SherpaBridge_FreeSamples(Samples: PSingle); cdecl; external SHERPA_BRIDGE_DLL delayed;
-procedure SherpaBridge_Shutdown; cdecl; external SHERPA_BRIDGE_DLL delayed;
+type
+  TSherpaBridgeVersionProc = function: PAnsiChar; cdecl;
+
+  TSherpaBridgeInitProc = function(ModelPath, TokensPath, DataDir, LexiconPath, DictDir: PAnsiChar;
+    NoiseScale, NoiseScaleW, LengthScale, SilenceScale: Single;
+    NumThreads, MaxNumSentences, Debug: Integer): Integer; cdecl;
+
+  TSherpaBridgeGenerateProc = function(Text: PAnsiChar; SpeakerId: Integer; Speed: Single;
+    out OutSamples: PSingle; out NumSamples: Integer; out SampleRate: Integer): Integer; cdecl;
+
+  TSherpaBridgeFreeSamplesProc = procedure(Samples: PSingle); cdecl;
+
+  TSherpaBridgeShutdownProc = procedure; cdecl;
+
+  { Which bridge generation serves a voice / is loaded. }
+  TBridgeGen = (bgNone, bgV1, bgV2);
+
+  { State of ONE loaded bridge. }
+  TBridgeState = record
+    Module: THandle;
+    Available: Boolean;
+    Version: string;
+    Status: string;
+    Init: TSherpaBridgeInitProc;
+    Generate: TSherpaBridgeGenerateProc;
+    FreeSamples: TSherpaBridgeFreeSamplesProc;
+    Shutdown: TSherpaBridgeShutdownProc;
+  end;
+
+  { One dropdown entry. Keeping kind + paths + bridge in ONE record makes
+    the list impossible to desynchronize (no parallel TStringLists that
+    would need to be sorted in lockstep). }
+  TVoiceKind = (vkPiper, vkSupertonic, vkKokoro, vkMatcha);
+
+  TVoiceEntry = record
+    Kind: TVoiceKind;
+    Bridge: TBridgeGen;      // which bridge generation runs this voice
+    Path: string;            // model file (Piper/Kokoro/Matcha) or bundle folder/file (Supertonic)
+    Display: string;         // dropdown text: relative path incl. root folder
+  end;
 
 type
   TMainForm = class(TForm)
@@ -113,30 +180,39 @@ type
     procedure btnSpeakClick(Sender: TObject);
     procedure btnSaveWavClick(Sender: TObject);
   private
-    FBridgeChecked: Boolean;    // EnsureBridgeReady has run
-    FBridgeAvailable: Boolean;  // bridge DLL (+ runtime chain) is loadable
-    FBridgeVersion: string;     // version reported by SherpaBridge_Version
-    FVoiceReady: Boolean;       // a model is initialized inside the bridge
-    FLoadedModelPath: string;   // .onnx currently loaded in the bridge
+    FBridgesChecked: Boolean;   // LoadBridges has run
+    FBrV1: TBridgeState;        // v1: sherpa\sherpa_tts_bridge.dll (Piper/VITS)
+    FBrV2: TBridgeState;        // v2: sherpa_v2\sherpa_tts_bridge_v2.dll (Supertonic/Matcha/Kokoro/Kitten)
+    FVoiceReady: Boolean;       // a model is initialized inside the ACTIVE bridge
+    FActiveGen: TBridgeGen;     // which bridge generation holds the loaded voice
+    FLoadedModelPath: string;   // model path currently loaded in the active bridge
     FSampleRate: Integer;       // sample rate of the loaded voice
-    FModelPath: string;         // selected .onnx file
+    FModelPath: string;         // selected model file / Supertonic bundle path
+    FSelectedKind: TVoiceKind;  // kind of the selected dropdown entry
+    FSelectedGen: TBridgeGen;   // bridge generation for the selected entry
     FTokensPath: string;        // tokens.txt next to the model ('' = missing)
     FEspeakDataDir: string;     // espeak-ng-data\ next to the model
     FLexiconPath: string;       // lexicon.txt next to the model (optional)
     FDictDir: string;           // dict\ next to the model (optional)
-    FModelFiles: TStringList;   // full .onnx paths, parallel to cboModel.Items
+    FVoices: TArray<TVoiceEntry>; // ALL dropdown entries (single source of truth)
     FWaveStream: TMemoryStream; // last rendered WAV; must stay alive for playback
     FLastGenMs: Int64;          // duration of the last SherpaBridge_Generate
     FGenerating: Boolean;       // reentrancy guard (ProcessMessages below re-pumps the queue)
     function GetExeDir: string;
-    function GetSherpaDir: string;
+    function GetSherpaDir: string;   // <EXE>\sherpa\
+    function GetSherpaV2Dir: string; // <EXE>\sherpa_v2\
     procedure Log(const AMsg: string);
     procedure LogFmt(const AMsg: string; const AArgs: array of const);
-    function EnsureBridgeReady: Boolean;
+    procedure LoadBridges;           // loads BOTH bridge DLLs independently
+    procedure LoadBridgeState(var ABridge: TBridgeState; const ADllRelPath: string);
     function EnsureVoiceReady: Boolean;
     procedure ScanModels;
-    procedure AddModelsFromDir(const ADir: string);
+    procedure AddPiperModelsFromDir(const ADir: string; AGen: TBridgeGen);
+    procedure AddV2VoicesFromDir(const ADir: string);
+    function AddVoice(AKind: TVoiceKind; AGen: TBridgeGen; const APath, ADisplay: string): Integer;
     procedure ResolveSelectedModel;
+    function ActiveBridgeGenerate: TSherpaBridgeGenerateProc;
+    function ActiveBridgeFreeSamples: TSherpaBridgeFreeSamplesProc;
     function GenerateAudio: Boolean;
     procedure BuildWav(const ASamples: PSingle; ANumSamples, ASampleRate: Integer);
     procedure PlayWave;
@@ -195,45 +271,71 @@ end;
 
 procedure TMainForm.FormCreate(Sender: TObject);
 begin
-  FModelFiles := TStringList.Create;
   FWaveStream := TMemoryStream.Create;
   FLastGenMs := 0;
   FGenerating := False;
-  FBridgeChecked := False;
-  FBridgeAvailable := False;
+  FBridgesChecked := False;
+  FillChar(FBrV1, SizeOf(FBrV1), 0);
+  FillChar(FBrV2, SizeOf(FBrV2), 0);
   FVoiceReady := False;
+  FActiveGen := bgNone;
   FLoadedModelPath := '';
   FSampleRate := 0;
+  FModelPath := '';
+  FSelectedKind := vkPiper;
+  FSelectedGen := bgNone;
+  FTokensPath := '';
+  FEspeakDataDir := '';
+  FLexiconPath := '';
+  FDictDir := '';
+  SetLength(FVoices, 0);
 
-  Log('Delphi-SherpaONNX-Piper-TTS demo starting.');
+  Log('Delphi-SherpaONNX-TTS demo starting (dual bridge: Piper + Supertonic/Matcha/Kokoro).');
   LogFmt('EXE folder: %s', [GetExeDir]);
 
-  EnsureBridgeReady; // registers sherpa\ in the DLL search path + probes the DLL
-  ScanModels;        // fills the model dropdown from sherpa\<voice>\*.onnx
+  LoadBridges;       // loads sherpa\sherpa_tts_bridge.dll AND sherpa_v2\sherpa_tts_bridge_v2.dll
+  ScanModels;        // fills the dropdown from sherpa\*.onnx + sherpa_v2\ voices
   UpdateStatus;
 end;
-
 procedure TMainForm.FormDestroy(Sender: TObject);
 begin
   // stop async playback BEFORE the WAV stream goes away
   sndPlaySound(nil, 0);
 
-  { Release the model inside the bridge. try..except: with 'delayed' imports
-    the call raises when the bridge DLL was never loaded - then there is
-    simply nothing to shut down. }
+  { Release the model inside the ACTIVE bridge (if any). Shutdown is nil
+    when its bridge DLL was never loaded - then there is nothing to shut
+    down. try..except guards against a bridge-internal error. }
   if FVoiceReady then
   begin
-    try
-      SherpaBridge_Shutdown;
-    except
-      // bridge DLL never loaded (delayed import) - nothing to shut down
+    if FActiveGen = bgV1 then
+    begin
+      if Assigned(FBrV1.Shutdown) then
+      begin
+        try
+          FBrV1.Shutdown();
+        except
+          // bridge vanished - nothing more to free
+        end;
+      end;
+    end
+    else if FActiveGen = bgV2 then
+    begin
+      if Assigned(FBrV2.Shutdown) then
+      begin
+        try
+          FBrV2.Shutdown();
+        except
+          // bridge vanished - nothing more to free
+        end;
+      end;
     end;
   end;
 
+  // The LoadLibraryExW handles stay loaded (the function pointers point
+  // into the modules); Windows frees them at process exit.
   FreeAndNil(FWaveStream);
-  FreeAndNil(FModelFiles);
+  SetLength(FVoices, 0);
 end;
-
 procedure TMainForm.Log(const AMsg: string);
 begin
   memLog.Lines.Add(FormatDateTime('hh:nn:ss  ', Now) + AMsg);
@@ -255,26 +357,38 @@ begin
   Result := GetExeDir + 'sherpa\';
 end;
 
+function TMainForm.GetSherpaV2Dir: string;
+begin
+  Result := GetExeDir + 'sherpa_v2\';
+end;
+
 procedure TMainForm.UpdateStatus;
 begin
-  // panel 0: bridge / sherpa-onnx version
-  if FBridgeAvailable then
+  // panel 0: bridge generations + sherpa-onnx versions
+  if FBrV1.Available or FBrV2.Available then
   begin
-    if FBridgeVersion <> '' then
-      sbMain.Panels[0].Text := 'sherpa-onnx ' + FBridgeVersion
+    if FBrV1.Available and FBrV2.Available then
+      sbMain.Panels[0].Text := 'v1 ' + FBrV1.Version + ' / v2 ' + FBrV2.Version
+    else if FBrV1.Available then
+      sbMain.Panels[0].Text := 'sherpa-onnx v1 ' + FBrV1.Version
     else
-      sbMain.Panels[0].Text := 'sherpa_tts_bridge.dll loaded';
+      sbMain.Panels[0].Text := 'sherpa-onnx v2 ' + FBrV2.Version;
   end
   else
-    sbMain.Panels[0].Text := 'bridge DLL not found';
+    sbMain.Panels[0].Text := 'no bridge DLL found';
 
   // panel 1: voice state / sample rate
   if FVoiceReady then
-    sbMain.Panels[1].Text := Format('%d Hz', [FSampleRate])
+  begin
+    if FActiveGen = bgV2 then
+      sbMain.Panels[1].Text := Format('%d Hz (v2)', [FSampleRate])
+    else
+      sbMain.Panels[1].Text := Format('%d Hz (v1)', [FSampleRate])
+  end
   else if FModelPath <> '' then
-    sbMain.Panels[1].Text := 'model selected'
+    sbMain.Panels[1].Text := 'voice selected'
   else
-    sbMain.Panels[1].Text := 'no model';
+    sbMain.Panels[1].Text := 'no voice';
 
   // panel 2: duration of the last generation
   if FLastGenMs > 0 then
@@ -287,124 +401,214 @@ end;
 {# Bridge / model handling                                                    #}
 {##############################################################################}
 
-function TMainForm.EnsureBridgeReady: Boolean;
+{ Loads ONE bridge generation from a full DLL path with LoadLibraryExW +
+  LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR: the DLL's own folder is the FIRST
+  search location for its dependencies, so the v1 bridge resolves its
+  sherpa-onnx-c-api.dll / onnxruntime.dll v1.13.8 from sherpa\ and the
+  v2 bridge resolves its v2.0.3 runtime from sherpa_v2\ - both bridge
+  generations can be active in the same process without version
+  collisions, independent of the current directory. }
+
+procedure TMainForm.LoadBridgeState(var ABridge: TBridgeState;
+  const ADllRelPath: string);
+const
+  LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR = $00000100;
+  LOAD_LIBRARY_SEARCH_DEFAULT_DIRS = $00001000;
 var
+  FullPath: string;
   OldMode: Cardinal;
-  Module: THandle;
-  Err: Cardinal;
 begin
-  if FBridgeChecked then
-    Exit(FBridgeAvailable);
+  ABridge.Available := False;
+  ABridge.Module := 0;
+  ABridge.Init := nil;
+  ABridge.Generate := nil;
+  ABridge.FreeSamples := nil;
+  ABridge.Shutdown := nil;
+  ABridge.Version := '';
+  ABridge.Status := '';
 
-  FBridgeChecked := True;
-  FBridgeAvailable := False;
-  FBridgeVersion := '';
+  FullPath := GetExeDir + ADllRelPath;
 
-  if not DirectoryExists(GetSherpaDir) then
+  if not FileExists(FullPath) then
   begin
-    LogFmt('Folder "%s" not found - create it and place sherpa_tts_bridge.dll, ' +
-      'sherpa-onnx-c-api.dll, onnxruntime.dll and your voice folders there.',
-      [GetSherpaDir]);
-    Exit(False);
+    ABridge.Status := Format('"%s" not found in %s.', [ExtractFileName(ADllRelPath),
+      ExtractFileDir(ADllRelPath)]);
+    Exit;
   end;
 
-  { Register 'sherpa\' in the DLL search path BEFORE the first bridge call.
-    All bridge imports are 'delayed', so the OS loader resolves
-    sherpa_tts_bridge.dll on the first call - with the folder registered, the
-    bridge AND its dependencies (sherpa-onnx-c-api.dll and onnxruntime.dll,
-    which sit next to it in sherpa\) resolve. SetDllDirectoryW replaces the
-    previous entry, so the folder stays registered for the process lifetime
-    and is NEVER reset to nil afterwards. }
-  if not SetDllDirectoryW(PChar(GetSherpaDir)) then
-    LogFmt('SetDllDirectoryW("%s") failed.', [GetSherpaDir]);
-
-  { Availability probe: a plain LoadLibrary of the BRIDGE. Loading it also
-    pulls in sherpa-onnx-c-api.dll and onnxruntime.dll through its static
-    imports, so a successful probe proves the WHOLE chain resolves. The
-    handle is intentionally NOT freed - the delayed imports resolve against
-    this very module. }
   OldMode := SetErrorMode(SEM_FAILCRITICALERRORS);
   try
-    Module := LoadLibrary(SHERPA_BRIDGE_DLL);
-    Err := GetLastError;
+    ABridge.Module := LoadLibraryExW(PChar(FullPath), 0,
+      LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR or LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
   finally
     SetErrorMode(OldMode);
   end;
 
-  if Module = 0 then
+  if ABridge.Module = 0 then
   begin
-    LogFmt('"%s" not found or not loadable (Win32 error %d). Place the bridge ' +
-      'and its runtime DLLs in the sherpa\ subfolder.', [SHERPA_BRIDGE_DLL, Integer(Err)]);
-    Exit(False);
+    ABridge.Status := Format('"%s" not loadable (Win32 error %d) - check that ' +
+      'sherpa-onnx-c-api.dll and onnxruntime.dll sit NEXT TO IT in the same ' +
+      'folder and match its version.', [ExtractFileName(ADllRelPath), GetLastError]);
+    Exit;
   end;
 
-  FBridgeAvailable := True;
+  { Both generations export the IDENTICAL 5 symbols (no InitV2 - the v2
+    bridge auto-detects the model architecture from ModelPath). }
+  ABridge.Init := TSherpaBridgeInitProc(GetProcAddress(ABridge.Module, 'SherpaBridge_Init'));
+  ABridge.Generate := TSherpaBridgeGenerateProc(GetProcAddress(ABridge.Module, 'SherpaBridge_Generate'));
+  ABridge.FreeSamples := TSherpaBridgeFreeSamplesProc(GetProcAddress(ABridge.Module, 'SherpaBridge_FreeSamples'));
+  ABridge.Shutdown := TSherpaBridgeShutdownProc(GetProcAddress(ABridge.Module, 'SherpaBridge_Shutdown'));
 
-  { Version through our own delayed import - the module is loaded now, so
-    SherpaBridge_Version resolves fine. The returned string stays DLL-owned;
-    copy it to a Delphi string immediately. }
+  if (not Assigned(ABridge.Init)) or (not Assigned(ABridge.Generate)) or
+     (not Assigned(ABridge.FreeSamples)) or (not Assigned(ABridge.Shutdown)) then
+  begin
+    ABridge.Status := Format('"%s" does not export the full bridge API.',
+      [ExtractFileName(ADllRelPath)]);
+    ABridge.Module := 0;
+    Exit;
+  end;
+
   try
-    FBridgeVersion := string(AnsiString(SherpaBridge_Version));
+    ABridge.Version := string(AnsiString(TSherpaBridgeVersionProc(
+      GetProcAddress(ABridge.Module, 'SherpaBridge_Version'))()));
   except
-    FBridgeVersion := 'unknown';
+    ABridge.Version := 'unknown';
   end;
-  LogFmt('sherpa_tts_bridge.dll loaded - sherpa-onnx version: %s', [FBridgeVersion]);
-  Result := True;
+  ABridge.Available := True;
 end;
+
+procedure TMainForm.LoadBridges;
+begin
+  if FBridgesChecked then
+    Exit;
+  FBridgesChecked := True;
+
+  // Both bridges load INDEPENDENTLY - a missing/broken v2 does not stop v1.
+  LoadBridgeState(FBrV1, SHERPA_DIR_V1 + '\' + SHERPA_BRIDGE_DLL_V1);
+  LoadBridgeState(FBrV2, SHERPA_DIR_V2 + '\' + SHERPA_BRIDGE_DLL_V2);
+
+  if FBrV1.Available then
+    LogFmt('sherpa\%s loaded (v1, Piper/VITS) - sherpa-onnx version: %s',
+      [SHERPA_BRIDGE_DLL_V1, FBrV1.Version])
+  else
+    LogFmt('v1 bridge not available: %s', [FBrV1.Status]);
+
+  if FBrV2.Available then
+    LogFmt('sherpa_v2\%s loaded (v2, Supertonic/Matcha/Kokoro/Kitten) - sherpa-onnx version: %s',
+      [SHERPA_BRIDGE_DLL_V2, FBrV2.Version])
+  else
+    LogFmt('v2 bridge not available: %s', [FBrV2.Status]);
+end;
+
 
 function TMainForm.EnsureVoiceReady: Boolean;
 var
   SampleRate: Integer;
   ModelBuf, TokensBuf, DataBuf, LexBuf, DictBuf: UTF8String;
   OldDir: string;
+  Br: ^TBridgeState;
+  BrName: string;
 begin
   Result := False;
 
-  if not EnsureBridgeReady then
-    Exit;
+  LoadBridges;
   if FModelPath = '' then
   begin
-    Log('No model selected - pick one in the dropdown or use Browse...');
+    Log('No voice selected - pick one in the dropdown or use Browse...');
     Exit;
   end;
-  if FTokensPath = '' then
+
+  // ---- pick the bridge generation for the selected voice ----
+  if FSelectedGen = bgV2 then
   begin
-    Log('tokens.txt not found next to the model - cannot init the voice.');
+    Br := @FBrV2;
+    BrName := 'sherpa_v2\' + SHERPA_BRIDGE_DLL_V2;
+  end
+  else if FSelectedGen = bgV1 then
+  begin
+    Br := @FBrV1;
+    BrName := 'sherpa\' + SHERPA_BRIDGE_DLL_V1;
+  end
+  else
+  begin
+    Log('No bridge for this voice - is the bridge DLL installed?');
     Exit;
   end;
-  if (FEspeakDataDir = '') and (FLexiconPath = '') then
+  if not Br.Available then
   begin
-    Log('Neither espeak-ng-data\ nor lexicon.txt found next to the model - ' +
-      'cannot init the voice.');
+    LogFmt('%s is not loaded: %s', [BrName, Br.Status]);
     Exit;
+  end;
+
+  // ---- kind-specific companion checks (ScanModels already validated,
+  //      this re-checks so browsed voices get the same guard) ----
+  case FSelectedKind of
+    vkSupertonic:
+      ; // the v2 bridge discovers the bundle files itself (tts.json
+        // sanity-check happened in ResolveSelectedModel)
+    vkKokoro:
+      if (FTokensPath = '') or (not FileExists(FTokensPath)) then
+      begin
+        Log('tokens.txt not found next to the Kokoro/Kitten model - cannot init the voice.');
+        Exit;
+      end;
+    vkPiper, vkMatcha:
+    begin
+      if FTokensPath = '' then
+      begin
+        Log('tokens.txt not found next to the model - cannot init the voice.');
+        Exit;
+      end;
+      if (FEspeakDataDir = '') and (FLexiconPath = '') then
+      begin
+        Log('Neither espeak-ng-data\ nor lexicon.txt found next to the model - ' +
+          'cannot init the voice.');
+        Exit;
+      end;
+    end;
   end;
 
   if FVoiceReady and (FLoadedModelPath = FModelPath) then
-    Exit(True); // the selected model is already initialized
+    Exit(True); // the selected voice is already initialized
 
+  // ---- release the old model in ITS bridge (v1 and v2 are independent) ----
   if FVoiceReady then
   begin
-    try
-      SherpaBridge_Shutdown; // release the old model inside the bridge
-    except
-      // bridge DLL never loaded - nothing to shut down
+    if (FActiveGen = bgV1) and Assigned(FBrV1.Shutdown) then
+    begin
+      try
+        FBrV1.Shutdown();
+      except
+        // bridge never had a model - nothing to shut down
+      end;
+    end
+    else if (FActiveGen = bgV2) and Assigned(FBrV2.Shutdown) then
+    begin
+      try
+        FBrV2.Shutdown();
+      except
+        // bridge never had a model - nothing to shut down
+      end;
     end;
     FVoiceReady := False;
+    FActiveGen := bgNone;
     FLoadedModelPath := '';
     FSampleRate := 0;
   end;
 
-  LogFmt('Loading model (can take a few seconds): %s', [FModelPath]);
+  LogFmt('Loading voice via %s (can take a few seconds): %s', [BrName, FModelPath]);
   Application.ProcessMessages; // let the log paint before the blocking init
 
   { The bridge does its own file IO relative to the current directory, so we
     switch to the model folder around the call, like the reference unit does. }
   OldDir := GetCurrentDir;
-  if DirectoryExists(ExtractFileDir(FModelPath)) then
-    SetCurrentDir(ExtractFileDir(FModelPath));
+  if (FSelectedKind <> vkSupertonic) and DirectoryExists(ExtractFileDir(FModelPath)) then
+    SetCurrentDir(ExtractFileDir(FModelPath))
+  else if (FSelectedKind = vkSupertonic) and DirectoryExists(ExtractFileDir(ExcludeTrailingPathDelimiter(FModelPath))) then
+    SetCurrentDir(ExtractFileDir(ExcludeTrailingPathDelimiter(FModelPath)));
   try
     try
-      SampleRate := SherpaBridge_Init(
+      SampleRate := Br.Init(
         BridgePath(FModelPath, ModelBuf),
         BridgePath(FTokensPath, TokensBuf),
         BridgePath(FEspeakDataDir, DataBuf),
@@ -431,9 +635,10 @@ begin
   end;
 
   FVoiceReady := True;
+  FActiveGen := FSelectedGen;
   FLoadedModelPath := FModelPath;
   FSampleRate := SampleRate;
-  LogFmt('Voice ready - sample rate: %d Hz', [FSampleRate]);
+  LogFmt('Voice ready (%s) - sample rate: %d Hz', [BrName, FSampleRate]);
   Result := True;
 end;
 
@@ -441,37 +646,224 @@ end;
 {# Model discovery                                                            #}
 {##############################################################################}
 
+{ Appends one voice entry; returns its index. Display text comes
+  pre-built (relative path INCLUDING the root folder). }
+
+function TMainForm.AddVoice(AKind: TVoiceKind; AGen: TBridgeGen;
+  const APath, ADisplay: string): Integer;
+begin
+  SetLength(FVoices, Length(FVoices) + 1);
+  FVoices[High(FVoices)].Kind := AKind;
+  FVoices[High(FVoices)].Bridge := AGen;
+  FVoices[High(FVoices)].Path := APath;
+  FVoices[High(FVoices)].Display := ADisplay;
+  Result := High(FVoices);
+end;
+
+{ v1 scan (sherpa\): every *.onnx EXCEPT Supertonic bundle files (a
+  bundle never belongs in sherpa\, but be defensive - if someone drops
+  one there it still must not appear as four broken Piper models). }
+
+procedure TMainForm.AddPiperModelsFromDir(const ADir: string; AGen: TBridgeGen);
+var
+  SR: TSearchRec;
+  Lower: string;
+begin
+  if FindFirst(ADir + '*.onnx', faAnyFile, SR) = 0 then
+  try
+    repeat
+      if (SR.Attr and faDirectory) = 0 then
+      begin
+        Lower := LowerCase(SR.Name);
+        if (Lower = 'tts.json') or (Pos('duration_predictor', Lower) = 1) or
+           (Pos('text_encoder', Lower) = 1) or (Pos('vector_estimator', Lower) = 1) or
+           (Pos('vocoder', Lower) = 1) or (Pos('vocos', Lower) = 1) then
+          Continue; // Supertonic/Matcha companion files are not standalone models
+        AddVoice(vkPiper, AGen, ADir + SR.Name, '');
+      end;
+    until FindNext(SR) <> 0;
+  finally
+    System.SysUtils.FindClose(SR);
+  end;
+end;
+
+{ v2 scan (sherpa_v2\<voice>\): classifies each subfolder and adds
+  - ONE Supertonic entry per bundle folder (tts.json or
+    duration_predictor*.onnx present; text_encoder*, vector_estimator*,
+    vocoder* files are ignored),
+  - ONE model entry per Kokoro/Kitten folder (voices.bin present),
+  - ONE model entry per Matcha folder (vocos*.onnx present; the vocos
+    file itself is ignored in the listing),
+  - every other *.onnx as a plain v2 model. }
+
+procedure TMainForm.AddV2VoicesFromDir(const ADir: string);
+var
+  SR: TSearchRec;
+  Dir, Lower: string;
+  IsSupertonic, HasVoicesBin, HasVocos: Boolean;
+begin
+  Dir := IncludeTrailingPathDelimiter(ADir);
+  Lower := LowerCase(ADir);
+
+  // classify the folder by its marker files / name
+  IsSupertonic := FileExists(Dir + 'tts.json') or
+    FileExists(Dir + 'duration_predictor.onnx');
+  HasVoicesBin := FileExists(Dir + 'voices.bin');
+  HasVocos := False;
+  if FindFirst(Dir + 'vocos*.onnx', faAnyFile, SR) = 0 then
+  begin
+    HasVocos := True;
+    System.SysUtils.FindClose(SR);
+  end;
+
+  // 1) Supertonic bundle -> exactly ONE entry for the whole folder
+  if IsSupertonic then
+  begin
+    AddVoice(vkSupertonic, bgV2, ExcludeTrailingPathDelimiter(Dir), '');
+    Exit;
+  end;
+
+  // 2) Kokoro / KittenTTS -> one entry per model .onnx (voices.bin is
+  //    detected by the bridge; tokens.txt required)
+  if HasVoicesBin or (Pos('kokoro', Lower) > 0) or (Pos('kitten', Lower) > 0) then
+  begin
+    if FindFirst(Dir + '*.onnx', faAnyFile, SR) = 0 then
+    try
+      repeat
+        if (SR.Attr and faDirectory) = 0 then
+        begin
+          Lower := LowerCase(SR.Name);
+          if (Pos('duration_predictor', Lower) = 1) or (Pos('text_encoder', Lower) = 1) or
+             (Pos('vector_estimator', Lower) = 1) or (Pos('vocoder', Lower) = 1) or
+             (Pos('vocos', Lower) = 1) then
+            Continue;
+          AddVoice(vkKokoro, bgV2, Dir + SR.Name, '');
+        end;
+      until FindNext(SR) <> 0;
+    finally
+      System.SysUtils.FindClose(SR);
+    end;
+    Exit;
+  end;
+
+  // 3) Matcha -> the main model .onnx only (vocos*.onnx ignored);
+  //    needs tokens.txt + espeak-ng-data or lexicon (checked at load)
+  if HasVocos or (Pos('matcha', Lower) > 0) then
+  begin
+    if FindFirst(Dir + '*.onnx', faAnyFile, SR) = 0 then
+    try
+      repeat
+        if (SR.Attr and faDirectory) = 0 then
+        begin
+          Lower := LowerCase(SR.Name);
+          if Pos('vocos', Lower) = 1 then
+            Continue; // vocos vocoder is a companion file
+          AddVoice(vkMatcha, bgV2, Dir + SR.Name, '');
+        end;
+      until FindNext(SR) <> 0;
+    finally
+      System.SysUtils.FindClose(SR);
+    end;
+    Exit;
+  end;
+
+  // 4) anything else with a .onnx -> plain v2 model (same companion
+  //    contract as v1: tokens.txt + espeak-ng-data or lexicon)
+  AddPiperModelsFromDir(Dir, bgV2);
+end;
+
 procedure TMainForm.ScanModels;
 var
   Root: string;
   SR: TSearchRec;
-  I: Integer;
+  I, FirstV2: Integer;
+  ExeDir: string;
+
+  { Sorts FVoices by Display within a range - the record array keeps
+    kind/bridge/path locked to their entry, so nothing can scramble. }
+
+  procedure SortVoices(FromIdx, ToIdx: Integer);
+  var
+    A, B: Integer;
+    Tmp: TVoiceEntry;
+  begin
+    for A := FromIdx to ToIdx - 1 do
+      for B := A + 1 to ToIdx do
+        if CompareText(FVoices[A].Display, FVoices[B].Display) > 0 then
+        begin
+          Tmp := FVoices[A];
+          FVoices[A] := FVoices[B];
+          FVoices[B] := Tmp;
+        end;
+  end;
+
 begin
-  Root := GetSherpaDir;
+  ExeDir := GetExeDir;
 
   cboModel.Items.BeginUpdate;
   try
     cboModel.Items.Clear;
-    FModelFiles.Clear;
+    SetLength(FVoices, 0);
 
+    // ---- sherpa\ (v1: Piper/VITS) ----
+    Root := GetSherpaDir;
     if DirectoryExists(Root) then
     begin
-      AddModelsFromDir(Root); // models directly in sherpa\
+      AddPiperModelsFromDir(Root, bgV1); // models directly in sherpa\
       if FindFirst(Root + '*.*', faDirectory, SR) = 0 then
       try
         repeat
           if ((SR.Attr and faDirectory) <> 0) and (SR.Name <> '.') and
             (SR.Name <> '..') then
-            AddModelsFromDir(Root + SR.Name + '\');
+            AddPiperModelsFromDir(Root + SR.Name + '\', bgV1);
         until FindNext(SR) <> 0;
       finally
         System.SysUtils.FindClose(SR);
       end;
-
-      FModelFiles.Sort;
-      for I := 0 to FModelFiles.Count - 1 do
-        cboModel.Items.Add(Copy(FModelFiles[I], Length(Root) + 1, MaxInt));
     end;
+
+    // build v1 display texts: 'sherpa\<voice>\<model>.onnx'
+    for I := 0 to High(FVoices) do
+      if FVoices[I].Bridge = bgV1 then
+        FVoices[I].Display := SHERPA_DIR_V1 + '\' +
+          Copy(FVoices[I].Path, Length(ExeDir) + Length(SHERPA_DIR_V1) + 2, MaxInt);
+
+    // ---- sherpa_v2\ (v2: Supertonic / Matcha / Kokoro / Kitten) ----
+    FirstV2 := Length(FVoices);
+    Root := GetSherpaV2Dir;
+    if DirectoryExists(Root) then
+    begin
+      if FindFirst(Root + '*.*', faDirectory, SR) = 0 then
+      try
+        repeat
+          if ((SR.Attr and faDirectory) <> 0) and (SR.Name <> '.') and
+            (SR.Name <> '..') then
+            AddV2VoicesFromDir(Root + SR.Name + '\');
+        until FindNext(SR) <> 0;
+      finally
+        System.SysUtils.FindClose(SR);
+      end;
+    end;
+
+    // build v2 display texts: 'sherpa_v2\<voice>\<file>' or
+    // 'sherpa_v2\<bundle-folder> [Supertonic]'
+    for I := FirstV2 to High(FVoices) do
+      if FVoices[I].Kind = vkSupertonic then
+        FVoices[I].Display := SHERPA_DIR_V2 + '\' +
+          Copy(FVoices[I].Path, Length(ExeDir) + Length(SHERPA_DIR_V2) + 2, MaxInt) +
+          ' [Supertonic]'
+      else
+        FVoices[I].Display := SHERPA_DIR_V2 + '\' +
+          Copy(FVoices[I].Path, Length(ExeDir) + Length(SHERPA_DIR_V2) + 2, MaxInt);
+
+    // deterministic order: v1 block, then v2 block (each alphabetical)
+    SortVoices(0, FirstV2 - 1);
+    if FirstV2 <= High(FVoices) then
+      SortVoices(FirstV2, High(FVoices));
+
+    // fill the dropdown from the ONE record array
+    for I := 0 to High(FVoices) do
+      cboModel.Items.Add(FVoices[I].Display);
   finally
     cboModel.Items.EndUpdate;
   end;
@@ -479,34 +871,26 @@ begin
   if cboModel.Items.Count > 0 then
   begin
     cboModel.ItemIndex := 0;
-    LogFmt('%d model(s) found in sherpa\.', [cboModel.Items.Count]);
+    LogFmt('%d voice(s) found (sherpa\: %d, sherpa_v2\: %d).',
+      [cboModel.Items.Count, FirstV2, cboModel.Items.Count - FirstV2]);
   end
   else
-    Log('No .onnx models found in sherpa\ - use "Browse..." or click ' +
+    Log('No voices found in sherpa\ or sherpa_v2\ - use "Browse..." or click ' +
       '"Download Piper Voices (GitHub)" to get one.');
 
-  ResolveSelectedModel; // logs the selected model + detected companion files
+  ResolveSelectedModel; // logs the selected voice + detected companion files
   UpdateStatus;
 end;
 
-procedure TMainForm.AddModelsFromDir(const ADir: string);
-var
-  SR: TSearchRec;
-begin
-  if FindFirst(ADir + '*.onnx', faAnyFile, SR) = 0 then
-  try
-    repeat
-      if (SR.Attr and faDirectory) = 0 then
-        FModelFiles.Add(ADir + SR.Name);
-    until FindNext(SR) <> 0;
-  finally
-    System.SysUtils.FindClose(SR);
-  end;
-end;
+{ Takes the selected dropdown entry (TVoiceEntry) and resolves the
+  companion files the chosen bridge expects - kind dependent:
 
-{ Takes the selected .onnx and resolves the companion files sherpa-onnx
-  expects in the SAME folder: tokens.txt (required), espeak-ng-data\,
-  lexicon.txt and dict\ (optional, language dependent). }
+    Piper (v1) / Matcha (v2): tokens.txt (required), espeak-ng-data\ or
+      lexicon.txt (required), dict\ (optional).
+    Kokoro / Kitten (v2): tokens.txt (required); voices.bin is detected
+      by the bridge; NO espeak-ng-data / lexicon needed.
+    Supertonic (v2): nothing to resolve - the v2 bridge derives the
+      bundle folder itself and discovers all companion files. }
 
 procedure TMainForm.ResolveSelectedModel;
 var
@@ -518,22 +902,82 @@ begin
   FEspeakDataDir := '';
   FLexiconPath := '';
   FDictDir := '';
+  FSelectedKind := vkPiper;
+  FSelectedGen := bgNone;
 
   Idx := cboModel.ItemIndex;
-  if (Idx >= 0) and (Idx < FModelFiles.Count) then
-    FModelPath := FModelFiles[Idx]
+  if (Idx >= 0) and (Idx <= High(FVoices)) then
+  begin
+    FSelectedKind := FVoices[Idx].Kind;
+    FSelectedGen := FVoices[Idx].Bridge;
+    FModelPath := FVoices[Idx].Path;
+  end
   else
   begin
     UpdateStatus;
     Exit;
   end;
 
-  { A new model invalidates the engine state in the bridge - it gets
+  { A new voice invalidates the engine state in the bridge - it gets
     re-initialized lazily by the next Speak / Save WAV. }
   FVoiceReady := False;
+  FActiveGen := bgNone;
   FLoadedModelPath := '';
   FSampleRate := 0;
 
+  // ---- Supertonic: one bundle entry, nothing to resolve ----
+  if FSelectedKind = vkSupertonic then
+  begin
+    Dir := IncludeTrailingPathDelimiter(FModelPath);
+    LogFmt('Supertonic bundle: %s', [FModelPath]);
+    if FileExists(Dir + 'tts.json') then
+      Log('  tts.json: found')
+    else
+      Log('  tts.json: MISSING (required!)');
+    if FileExists(Dir + 'duration_predictor.onnx') then
+      Log('  duration_predictor.onnx: found')
+    else
+      Log('  duration_predictor.onnx: not found (checking *.onnx pattern)');
+    if FileExists(Dir + 'text_encoder.onnx') then
+      Log('  text_encoder.onnx: found');
+    if FileExists(Dir + 'vector_estimator.onnx') then
+      Log('  vector_estimator.onnx: found');
+    if FileExists(Dir + 'vocoder.onnx') then
+      Log('  vocoder.onnx: found');
+    if FileExists(Dir + 'unicode_indexer.bin') then
+      Log('  unicode_indexer.bin: found');
+    if FileExists(Dir + 'voice.bin') then
+      Log('  voice.bin: found');
+    if not FBrV2.Available then
+      Log('  NOTE: the v2 bridge is not loaded - speaking will fail until ' +
+        'sherpa_v2\sherpa_tts_bridge_v2.dll (with its v2.0.3 runtime DLLs) is installed.');
+    UpdateStatus;
+    Exit;
+  end;
+
+  // ---- Kokoro / Kitten: tokens.txt required, no espeak-ng-data ----
+  if FSelectedKind = vkKokoro then
+  begin
+    Dir := IncludeTrailingPathDelimiter(ExtractFileDir(FModelPath));
+    if FileExists(Dir + 'tokens.txt') then
+      FTokensPath := Dir + 'tokens.txt';
+    LogFmt('Kokoro/Kitten model: %s', [FModelPath]);
+    if FTokensPath <> '' then
+      Log('  tokens.txt: found')
+    else
+      Log('  tokens.txt: MISSING (required!)');
+    if FileExists(Dir + 'voices.bin') then
+      Log('  voices.bin: found (handed to the bridge automatically)')
+    else
+      Log('  voices.bin: not found (the bridge needs it next to the model)');
+    if not FBrV2.Available then
+      Log('  NOTE: the v2 bridge is not loaded - speaking will fail until ' +
+        'sherpa_v2\sherpa_tts_bridge_v2.dll (with its v2.0.3 runtime DLLs) is installed.');
+    UpdateStatus;
+    Exit;
+  end;
+
+  // ---- Piper (v1) / Matcha (v2): full companion resolution ----
   Dir := IncludeTrailingPathDelimiter(ExtractFileDir(FModelPath));
   if FileExists(Dir + 'tokens.txt') then
     FTokensPath := Dir + 'tokens.txt';
@@ -544,7 +988,10 @@ begin
   if DirectoryExists(Dir + 'dict') then
     FDictDir := Dir + 'dict';
 
-  LogFmt('Model: %s', [FModelPath]);
+  if FSelectedKind = vkMatcha then
+    LogFmt('Matcha model: %s', [FModelPath])
+  else
+    LogFmt('Piper model: %s', [FModelPath]);
   if FTokensPath <> '' then
     Log('  tokens.txt: found')
   else
@@ -557,6 +1004,8 @@ begin
     Log('  lexicon.txt: found');
   if FDictDir <> '' then
     Log('  dict: found');
+  if (FSelectedKind = vkMatcha) and (not FBrV2.Available) then
+    Log('  NOTE: the v2 bridge is not loaded - Matcha needs sherpa_v2\sherpa_tts_bridge_v2.dll.');
   UpdateStatus;
 end;
 
@@ -567,6 +1016,28 @@ end;
 { Core action shared by "Speak" and "Save WAV...": runs TTS for the memo text
   with the current speed / speaker settings and renders the returned float32
   samples into FWaveStream as a 16-bit PCM mono WAV. }
+
+{ Returns the Generate entry point of the ACTIVE bridge (the one that
+  holds the loaded voice). Called only when FVoiceReady = True. }
+
+function TMainForm.ActiveBridgeGenerate: TSherpaBridgeGenerateProc;
+begin
+  if FActiveGen = bgV2 then
+    Result := FBrV2.Generate
+  else
+    Result := FBrV1.Generate;
+end;
+
+{ Returns the FreeSamples entry point of the ACTIVE bridge. }
+
+function TMainForm.ActiveBridgeFreeSamples: TSherpaBridgeFreeSamplesProc;
+begin
+  if FActiveGen = bgV2 then
+    Result := FBrV2.FreeSamples
+  else
+    Result := FBrV1.FreeSamples;
+end;
+
 
 function TMainForm.GenerateAudio: Boolean;
 var
@@ -604,9 +1075,10 @@ begin
 
     Sw := TStopwatch.StartNew;
     try
-      { Bridge call: returns 1 on success and hands out DLL-owned float32
-        samples which MUST be released with SherpaBridge_FreeSamples below. }
-      GenResult := SherpaBridge_Generate(PAnsiChar(Utf8), speSpeaker.Value,
+      { Bridge call via the ACTIVE generation's resolved pointer:
+        returns 1 on success and hands out DLL-owned float32 samples
+        which MUST be released with ActiveBridgeFreeSamples below. }
+      GenResult := ActiveBridgeGenerate()(PAnsiChar(Utf8), speSpeaker.Value,
         trkSpeed.Position / 10, Samples, NumSamples, OutRate);
     except
       on E: Exception do
@@ -631,7 +1103,7 @@ begin
     finally
       // ALWAYS release the DLL-owned sample buffer, success or failure
       try
-        SherpaBridge_FreeSamples(Samples);
+        ActiveBridgeFreeSamples()(Samples);
       except
         // bridge DLL vanished - nothing we can free then
       end;
@@ -756,22 +1228,93 @@ begin
   end;
 end;
 
-procedure TMainForm.btnBrowseClick(Sender: TObject);
+{ Short lowercase name of a voice kind, for log lines. }
+
+function KindText(AKind: TVoiceKind): string;
 begin
-  if DirectoryExists(GetSherpaDir) then
+  case AKind of
+    vkSupertonic: Result := 'Supertonic';
+    vkKokoro:     Result := 'Kokoro/Kitten';
+    vkMatcha:     Result := 'Matcha';
+  else
+    Result := 'Piper';
+  end;
+end;
+
+procedure TMainForm.btnBrowseClick(Sender: TObject);
+var
+  Kind: TVoiceKind;
+  Gen: TBridgeGen;
+  EntryPath, Display: string;
+  Dir: string;
+  SRIdx: Integer;
+begin
+  if DirectoryExists(GetSherpaV2Dir) then
+    dlgOpenModel.InitialDir := GetSherpaV2Dir
+  else if DirectoryExists(GetSherpaDir) then
     dlgOpenModel.InitialDir := GetSherpaDir
   else
     dlgOpenModel.InitialDir := GetExeDir;
   if not dlgOpenModel.Execute then
     Exit;
 
-  // remember + select the browsed model (index 0 in both parallel lists)
-  FModelFiles.Insert(0, dlgOpenModel.FileName);
-  cboModel.Items.Insert(0, dlgOpenModel.FileName);
+  // classify the browsed file (see AddV2VoicesFromDir for the rules)
+  Dir := IncludeTrailingPathDelimiter(ExtractFileDir(dlgOpenModel.FileName));
+  Kind := vkPiper;
+  Gen := bgV1;
+  if SameText(ExtractFileName(dlgOpenModel.FileName), 'tts.json') or
+     (Pos('duration_predictor', LowerCase(ExtractFileName(dlgOpenModel.FileName))) = 1) then
+  begin
+    // a Supertonic bundle file -> one entry for the whole FOLDER
+    Kind := vkSupertonic;
+    Gen := bgV2;
+    EntryPath := ExcludeTrailingPathDelimiter(Dir);
+    Display := ExtractFileName(Dir) + ' [Supertonic]';
+  end
+  else
+  begin
+    EntryPath := dlgOpenModel.FileName;
+    Display := ExtractFileName(dlgOpenModel.FileName);
+    if FileExists(Dir + 'voices.bin') or
+       (Pos('kokoro', LowerCase(dlgOpenModel.FileName)) > 0) or
+       (Pos('kitten', LowerCase(dlgOpenModel.FileName)) > 0) then
+    begin
+      Kind := vkKokoro;
+      Gen := bgV2;
+    end
+    else if (Pos('matcha', LowerCase(dlgOpenModel.FileName)) > 0) then
+    begin
+      Kind := vkMatcha;
+      Gen := bgV2;
+    end
+    else if (Pos('vocos', LowerCase(ExtractFileName(dlgOpenModel.FileName))) = 1) then
+    begin
+      Log('vocos*.onnx is a Matcha vocoder companion file - select the main model .onnx instead.');
+      Exit;
+    end
+    else
+    begin
+      // v2 markers in the folder? -> v2 model
+      if FileExists(Dir + 'tts.json') or FileExists(Dir + 'voices.bin') or
+         (Pos('\sherpa_v2\', LowerCase(dlgOpenModel.FileName)) > 0) then
+        Gen := bgV2;
+    end;
+  end;
+
+  // prepend to the single record array + dropdown (index 0)
+  SetLength(FVoices, Length(FVoices) + 1);
+  for SRIdx := High(FVoices) downto 1 do
+    FVoices[SRIdx] := FVoices[SRIdx - 1];
+  FVoices[0].Kind := Kind;
+  FVoices[0].Bridge := Gen;
+  FVoices[0].Path := EntryPath;
+  FVoices[0].Display := Display;
+  cboModel.Items.Insert(0, Display);
   cboModel.ItemIndex := 0;
-  LogFmt('Browsed model added: %s', [dlgOpenModel.FileName]);
+  LogFmt('Browsed voice added (%s): %s', [KindText(Kind), EntryPath]);
   ResolveSelectedModel;
 end;
+
 
 procedure TMainForm.btnRescanClick(Sender: TObject);
 begin

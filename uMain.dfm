@@ -1,9 +1,9 @@
 object MainForm: TMainForm
   Left = 0
   Top = 0
-  Caption = 'Delphi / sherpa-onnx Piper TTS Demo'
-  ClientHeight = 540
-  ClientWidth = 720
+  Caption = 'Delphi / sherpa-onnx TTS Demo (Piper + Supertonic/Matcha/Kokoro)'
+  ClientHeight = 539
+  ClientWidth = 716
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
   Font.Color = clWindowText
@@ -17,21 +17,20 @@ object MainForm: TMainForm
   object pnlHeader: TPanel
     Left = 0
     Top = 0
-    Width = 720
+    Width = 716
     Height = 148
     Align = alTop
     BevelOuter = bvNone
     TabOrder = 0
-    ExplicitWidth = 716
     DesignSize = (
-      720
+      716
       148)
     object lblModel: TLabel
       Left = 12
       Top = 14
-      Width = 102
+      Width = 30
       Height = 13
-      Caption = 'Piper model (.onnx):'
+      Caption = 'Voice:'
     end
     object lblSpeed: TLabel
       Left = 12
@@ -57,16 +56,15 @@ object MainForm: TMainForm
     object cboModel: TComboBox
       Left = 128
       Top = 10
-      Width = 416
+      Width = 408
       Height = 21
       Style = csDropDownList
       Anchors = [akLeft, akTop, akRight]
       TabOrder = 0
       OnChange = cboModelChange
-      ExplicitWidth = 412
     end
     object btnBrowse: TButton
-      Left = 550
+      Left = 542
       Top = 8
       Width = 75
       Height = 25
@@ -77,7 +75,7 @@ object MainForm: TMainForm
       ExplicitLeft = 546
     end
     object btnRescan: TButton
-      Left = 631
+      Left = 623
       Top = 8
       Width = 77
       Height = 25
@@ -139,8 +137,8 @@ object MainForm: TMainForm
   end
   object sbMain: TStatusBar
     Left = 0
-    Top = 521
-    Width = 720
+    Top = 520
+    Width = 716
     Height = 19
     Panels = <
       item
@@ -152,19 +150,15 @@ object MainForm: TMainForm
       item
         Width = 50
       end>
-    ExplicitTop = 520
-    ExplicitWidth = 716
   end
   object pnlBody: TPanel
     Left = 0
     Top = 148
-    Width = 720
-    Height = 373
+    Width = 716
+    Height = 372
     Align = alClient
     BevelOuter = bvNone
     TabOrder = 1
-    ExplicitWidth = 716
-    ExplicitHeight = 372
     object pnlLog: TPanel
       Left = 0
       Top = 233
@@ -235,13 +229,13 @@ object MainForm: TMainForm
           'The cake, as always, is a lie.')
         ScrollBars = ssVertical
         TabOrder = 0
-        ExplicitWidth = 692
-        ExplicitHeight = 220
       end
     end
   end
   object dlgOpenModel: TOpenDialog
-    Filter = 'ONNX models (*.onnx)|*.onnx|All files (*.*)|*.*'
+    Filter = 
+      'TTS voices (*.onnx;*.json)|*.onnx;*.json|ONNX models (*.onnx)|*.' +
+      'onnx|Supertonic tts.json (*.json)|*.json|All files (*.*)|*.*'
     Options = [ofHideReadOnly, ofPathMustExist, ofFileMustExist, ofEnableSizing]
     Left = 648
     Top = 44
