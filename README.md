@@ -39,8 +39,10 @@ Instead of wrestling with hundreds of C macros, struct alignments, and cross-com
    - **Next-Gen Models (`sherpa_v2\` — Optional):** Download [`sherpa-onnx-v2.0.3-win-x64-shared-MD-Release-lib.tar.bz2`](https://github.com/k2-fsa/sherpa-onnx/releases) and place its DLLs (`sherpa-onnx-c-api.dll`, `onnxruntime.dll`) into a separate `sherpa_v2\` subfolder next to your `.exe` — together with `sherpa_tts_bridge_v2.dll`.  
 2. **Download Voice Models:**  
    Download any archive from the [Sherpa-ONNX TTS Models Release](https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models) and extract it into the matching folder:  
-   - Extract `vits-piper-*` models (e.g., `vits-piper-de_DE-glados-medium.tar.bz2`, `vits-piper-en_US-amy-medium.tar.bz2`) into `sherpa\`.  
-   - Extract **Kokoro**, **KittenTTS**, **Supertonic**, or **Matcha** models (e.g., `kokoro-en-v0_19.tar.bz2`, `kitten-nano-en-v0_1-fp16.tar.bz2`, `sherpa-onnx-supertonic-3-tts-int8-*.tar.bz2`) into `sherpa_v2\`.  
+   - Extract `vits-piper-*` models (e.g., `vits-piper-de_DE-glados-medium.tar.bz2`, `vits-piper-en_US-amy-medium.tar.bz2`) into `sherpa\`.    
+   - Extract **Supertonic-3**, **Kokoro (multi-lang)**, **Matcha (lexicon-based)**, **ZipVoice**, or **PocketTTS** models (e.g., `sherpa-onnx-supertonic-3-tts-int8-*.tar.bz2`, `kokoro-multi-lang-v1_0.tar.bz2`, `matcha-icefall-zh-en.tar.bz2` + `vocos-22khz-univ.onnx`) into `sherpa_v2\`.   
+   - *(Note: Because `sherpa-onnx v2.0.0+` removed `espeak-ng` upstream, `sherpa_v2\` requires self-contained or lexicon-based models — classic `espeak-ng-data` models belong in `sherpa\` v1.13.8.)*   
+    
    
 Your runtime folder structure should look like this:  
   
