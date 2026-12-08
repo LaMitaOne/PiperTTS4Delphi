@@ -10,7 +10,7 @@ PiperTTS4Delphi talking with GLaDOS voice - Yutani C.H.A.O.S. https://github.com
       
 https://github.com/user-attachments/assets/ea00aa21-54c7-4403-a10e-86d1bb049e98    
              
-<img width="719" height="573" alt="Unbenannt" src="https://github.com/user-attachments/assets/06d37a6e-73a7-4838-b1be-b732a555f52f" />
+<img height="350" alt="Unbenannt" src="https://github.com/user-attachments/assets/a8081a6a-d425-4eb5-aa77-cc1fd2cf0c48" />
 
 
 Instead of wrestling with hundreds of C macros, struct alignments, and cross-compiler ABI quirks in Delphi, `PiperTTS4Delphi` compiles the official FreePascal `sherpa_onnx` units into lightweight 5-function C bridge DLLs (`sherpa_tts_bridge.lpr` for v1.13.8 Piper voices and `sherpa_tts_bridge_v2.lpr` for v2.0.3+ Kokoro, KittenTTS, Supertonic & Matcha models) and gives you both a minimal VCL demo (`uMain.pas`) and a full threaded engine wrapper (`Yutani.Audio.PiperTTS.pas`).   
