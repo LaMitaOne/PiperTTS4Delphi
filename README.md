@@ -2,7 +2,8 @@
 
 Fast, **100% offline neural Text-to-Speech (Piper, Kokoro, KittenTTS, Supertonic & Matcha via Sherpa-ONNX)** for **Delphi 11 / 12 / 13 (Win64)** — zero C-header hassle via lightweight **FreePascal/Lazarus dual-bridge DLLs** (`sherpa_tts_bridge.dll` + `sherpa_tts_bridge_v2.dll`) + automatic **Windows SAPI fallback**.       
 
-> **Pair it with Offline Text-to-Speech:** Looking for fast, natural-sounding offline voice synthesis in Delphi to go with Vosk? Check out my **[Delphi Piper TTS Wrapper](https://github.com/LaMitaOne/Vosk4Delphi)** — together they give your Delphi apps 100% local speech recognition and voice output.
+L**ooking for offline Speech-to-Text to pair with Piper/Sherpa-ONNX?** Check out  **[Vosk4Delphi](https://github.com/LaMitaOne/Vosk4Delphi)**  for a complete offline voice assistant pipeline!    
+— together they give your Delphi apps 100% local speech recognition and voice output.
                   
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/LaMitaOne/PiperTTS4Delphi)    
 
